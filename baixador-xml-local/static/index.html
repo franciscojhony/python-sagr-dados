@@ -114,8 +114,18 @@
   .row.full>*{ flex:1 1 100%; }
   .mt{ margin-top:14px; }
   .btn-sm{ padding:6px 12px; font-size:0.82rem; margin-top:10px; }
+  /* aba 3: cartões um abaixo do outro, campos lado a lado */
+  .card-grid.stack{ grid-template-columns:1fr; gap:20px; }
+  .planrow{ display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .planrow .file-ok{ flex:1 1 320px; margin:0; }
+  .filtros4{ display:grid; grid-template-columns:2fr 1fr 1fr 1fr; gap:12px; }
+  .filtros4 label{ margin-top:0; }
+  .filtros2{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .filtros2.url{ grid-template-columns:3fr 1fr; }
+  .filtros2 label{ margin-top:0; }
+  @media (max-width: 720px){ .filtros2, .filtros2.url{ grid-template-columns:1fr; } }
 
-  @media (max-width: 900px){ .card-grid{ grid-template-columns:repeat(2,1fr); } }
+  @media (max-width: 900px){ .card-grid{ grid-template-columns:repeat(2,1fr); } .filtros4{ grid-template-columns:1fr 1fr; } }
   @media (max-width: 720px){
     header.topbar{ padding:30px 20px 36px; } main{ padding:0 16px; }
     section.portfolio{ padding:30px 20px 34px; } .card-grid{ grid-template-columns:1fr; }
@@ -125,10 +135,11 @@
 <body>
 <header class="topbar">
   <h1>Baixador de XML de NF-e</h1>
-  <p>Download de XML pela chave de acesso &middot; consultadanfe.com &rarr; importação no SISGI</p>
+  <p>Download de XML pela chave de acesso &middot; consultadanfe.com &rarr; importação no SISGI &rarr; categorização</p>
   <nav class="tabs" aria-label="Etapas">
     <button type="button" id="tabB" class="on">1 · Baixar XMLs</button>
     <button type="button" id="tabS">2 · Importar no SISGI</button>
+    <button type="button" id="tabC">3 · Categorizar no SISGI</button>
   </nav>
 </header>
 
@@ -255,17 +266,29 @@
       </h2>
       <div class="underline"></div>
     </div>
-    <div class="card-grid">
+    <div class="card-grid stack">
       <div class="card">
         <h3>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"></path></svg>
-          1. Pasta dos XMLs
+          1. Arquivos XML
         </h3>
+        <div id="iDrop" class="drop" tabindex="0" role="button">
+          <b>Clique para escolher</b> ou arraste os XMLs aqui<br><small>.xml — pode escolher vários de uma vez</small>
+        </div>
+        <input id="iFiles" type="file" accept=".xml,text/xml" multiple class="hidden">
+        <div id="iFilesInfo" class="hidden">
+          <div class="file-ok">
+            <div><div class="nm" id="iFilesNome"></div><small id="iFilesMeta"></small></div>
+            <button id="iFilesMais" type="button">Adicionar</button>
+          </div>
+        </div>
+        <div class="hint hidden" id="iEnviando">Copiando os XMLs…</div>
+        <label for="iPasta" class="mt">Pasta dos XMLs (os enviados acima são copiados para ela)</label>
         <div class="pathrow">
           <input id="iPasta" type="text" placeholder="Caminho da pasta">
           <button id="btnIPasta" type="button">Procurar…</button>
+          <button id="btnIUsar" type="button">Usar a pasta do download</button>
         </div>
-        <button id="btnIUsar" type="button" class="btn-sm">Usar a pasta do download</button>
         <div class="hint">O programa lê a data de emissão de cada XML e envia agrupando por mês (o SISGI só aceita notas do mês de competência). O que já foi enviado fica registrado no arquivo sisgi_importados.txt, nessa pasta.</div>
       </div>
       <div class="card">
@@ -273,10 +296,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path></svg>
           2. Filtros
         </h3>
-        <label for="iMes">Mês de competência (opcional)</label>
-        <input id="iMes" type="month">
-        <label for="iLimite" class="mt">Limite de arquivos (opcional)</label>
-        <input id="iLimite" type="number" min="1" placeholder="ex.: 40 para testar">
+        <div class="filtros2">
+          <div><label for="iMes">Mês de competência (opcional)</label><input id="iMes" type="month"></div>
+          <div><label for="iLimite">Limite de arquivos (opcional)</label><input id="iLimite" type="number" min="1" placeholder="ex.: 40 para testar"></div>
+        </div>
         <div class="hint">Vazio = importa todos os meses e todos os arquivos pendentes.</div>
       </div>
       <div class="card">
@@ -284,10 +307,10 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"></path></svg>
           3. Sistema SISGI
         </h3>
-        <label for="iUrl">Endereço da lista de despesas</label>
-        <input id="iUrl" type="text">
-        <label for="iLote" class="mt">Arquivos por lote (máx. 20)</label>
-        <input id="iLote" type="number" min="1" max="20" value="20">
+        <div class="filtros2 url">
+          <div><label for="iUrl">Endereço da lista de despesas</label><input id="iUrl" type="text"></div>
+          <div><label for="iLote">Arquivos por lote (máx. 20)</label><input id="iLote" type="number" min="1" max="20" value="20"></div>
+        </div>
         <label class="chk mt"><input id="iReenviar" type="checkbox"> Reenviar também os já enviados</label>
         <div class="hint">O endereço padrão é o de homologação (hmg). Troque se for importar na produção.</div>
       </div>
@@ -333,6 +356,120 @@
   </section>
 </div>
 
+<div id="paneCat" class="hidden">
+  <section class="portfolio">
+    <div class="portfolio-title">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>
+        Categorizar despesas no SISGI
+      </h2>
+      <div class="underline"></div>
+    </div>
+    <div class="card-grid stack">
+      <div class="card">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"></path><path d="M14 3v5h5M9 13h6M9 17h6"></path></svg>
+          1. Planilha de palavras-chave
+        </h3>
+        <div class="planrow">
+          <div class="file-ok">
+            <div><div class="nm" id="cFileNome">categorias_despesas.xlsx</div><small id="cFileMeta">na pasta do programa</small></div>
+          </div>
+          <div class="actions">
+            <button id="cAbrirPlan" type="button" class="btn-sm" style="margin:0">📝 Abrir no Excel</button>
+            <button id="cConferir" type="button" class="btn-sm" style="margin:0">✔ Conferir</button>
+          </div>
+        </div>
+        <div class="hint" id="cPlanInfo">Cada linha diz: se a descrição tiver esta palavra, use esta categoria e subcategoria. Edite no Excel, salve e feche antes de executar.</div>
+        <label for="cTeste" class="mt">Testar uma descrição</label>
+        <div class="pathrow">
+          <input id="cTeste" type="text" placeholder="ex.: PAPEL HIGIENICO FOLHA DUPLA 30M">
+          <button id="cTestar" type="button">Testar</button>
+        </div>
+        <div class="hint" id="cTesteRes"></div>
+      </div>
+      <div class="card">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path></svg>
+          2. Quais itens
+        </h3>
+        <label for="cFiltro">Itens do SISGI</label>
+        <select id="cFiltro">
+          <option value="sem">Sem categoria</option>
+          <option value="sem_sub">Sem subcategoria (completa a subcategoria)</option>
+          <option value="sugerida">Sugeridas pelo SISGI (confirma se a planilha concordar)</option>
+          <option value="todas">Corrigir todos os itens (a planilha prevalece, inclusive nos já conferidos)</option>
+        </select>
+        <div class="hint hidden" id="cAvisoTodas" style="color:var(--warn)">
+          Este modo <b>troca a categoria até de itens já conferidos</b> quando ela for diferente da planilha.
+          Use com o filtro “Descrição contém” (ex.: ROSCAVEL) e confira a simulação antes.</div>
+        <div class="filtros4 mt">
+          <div><label for="cBusca">Descrição contém</label><input id="cBusca" type="text" placeholder="ex.: ROSCAVEL"></div>
+          <div><label for="cMes">Mês</label><input id="cMes" type="month"></div>
+          <div><label for="cLotacao">Cód. escola</label><input id="cLotacao" type="text" inputmode="numeric" placeholder="todas"></div>
+          <div><label for="cLimite">Limite de itens</label><input id="cLimite" type="number" min="1" placeholder="ex.: 50 p/ testar"></div>
+        </div>
+        <div class="hint">Campos opcionais, podem ser combinados. A descrição usa a mesma busca da tela de despesas do SISGI;
+          deixe o mês vazio para pegar todos os meses.</div>
+      </div>
+      <div class="card">
+        <h3>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"></path></svg>
+          3. Sistema SISGI
+        </h3>
+        <label for="cUrl">Endereço da lista de despesas</label>
+        <input id="cUrl" type="text">
+        <div class="hint">O padrão é o de homologação (hmg). Troque se for categorizar na produção.
+          Só são alterados itens dentro do que o seu usuário pode ver no SISGI.</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="notice">
+        Ao executar, uma <b>janela do Google Chrome</b> abre no SISGI. <b>Faça o login você mesmo</b> nela — o programa continua sozinho.
+        Ele lê os itens, escolhe a categoria pela planilha e grava pelo próprio SISGI. Itens que a planilha não reconhece
+        <b>não são alterados</b>. Ao final, um <b>relatório em Excel</b> mostra item por item o que foi feito.
+        <br><b>Dica:</b> rode primeiro com <b>“Apenas simular”</b> e confira o relatório.
+      </div>
+      <div class="err" id="cErro"></div>
+      <div class="actions">
+        <button id="cRun" class="primary" type="button">▶ Categorizar</button>
+        <button id="cStop" class="danger hidden" type="button">■ Parar</button>
+        <label class="chk"><input id="cSimular" type="checkbox" checked> Apenas simular (lê o SISGI e gera o relatório, sem gravar)</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="portfolio hidden" id="cProg">
+    <div class="portfolio-title">
+      <h2>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
+        Andamento da categorização
+      </h2>
+      <div class="underline"></div>
+    </div>
+    <div class="status-line"><span class="pill" id="cStatus">—</span></div>
+    <div class="bar"><div id="cBarra"></div></div>
+    <div class="stats">
+      <div class="stat"><b id="cProc">0</b><span>processados / <span id="cTotal">0</span></span></div>
+      <div class="stat k"><b id="cOk">0</b><span id="cOkTxt">categorizados</span></div>
+      <div class="stat"><b id="cEx">0</b><span>sem regra (não alterados)</span></div>
+      <div class="stat"><b id="cInv">0</b><span>divergentes (não alterados)</span></div>
+      <div class="stat"><b id="cCor">0</b><span>já estavam corretos</span></div>
+      <div class="stat f"><b id="cFal">0</b><span>com erro</span></div>
+      <div class="stat"><b id="cTempo">0:00</b><span>tempo decorrido</span></div>
+    </div>
+    <div class="console" id="cConsole" aria-live="polite"></div>
+    <div class="fails hidden" id="cFailsBox">
+      <b>Itens com erro</b> — continuam como estavam no SISGI.
+      <table><thead><tr><th>ID</th><th>Descrição</th><th>Erro</th></tr></thead><tbody id="cFailsBody"></tbody></table>
+    </div>
+    <p class="actions" style="margin:18px 0 0">
+      <button id="cRel" type="button" class="hidden">📊 Abrir relatório</button>
+      <button id="cAbrir" type="button" class="hidden">📂 Abrir pasta dos relatórios</button>
+    </p>
+  </section>
+</div>
+
   <footer class="rodape">Programa local — funciona só neste computador. <a href="#" id="btnEncerrar">Encerrar aplicação</a></footer>
 </main>
 
@@ -367,13 +504,14 @@ function sep(p){ return p.endsWith("/")||p.endsWith("\\") ? p : p + (p.includes(
 
 /* ---------- Abas ---------- */
 function aba(qual){
-  const s = qual === "sisgi";
-  $("paneBaixar").classList.toggle("hidden", s); $("paneSisgi").classList.toggle("hidden", !s);
-  $("tabB").classList.toggle("on", !s); $("tabS").classList.toggle("on", s);
+  const b = qual === "baixar", s = qual === "sisgi", c = qual === "cat";
+  $("paneBaixar").classList.toggle("hidden", !b); $("paneSisgi").classList.toggle("hidden", !s);
+  $("paneCat").classList.toggle("hidden", !c);
+  $("tabB").classList.toggle("on", b); $("tabS").classList.toggle("on", s); $("tabC").classList.toggle("on", c);
   if(s && !$("iPasta").value) $("iPasta").value = load("ipasta") || $("pasta").value;
   store("aba", qual);
 }
-$("tabB").onclick = () => aba("baixar"); $("tabS").onclick = () => aba("sisgi");
+$("tabB").onclick = () => aba("baixar"); $("tabS").onclick = () => aba("sisgi"); $("tabC").onclick = () => aba("cat");
 
 /* ---------- Planilha ---------- */
 const drop = $("dropArea");
@@ -417,7 +555,7 @@ function atualizarResumo(){
 }
 $("inicio").oninput = $("fim").oninput = atualizarResumo;
 
-/* ---------- Seletor de pastas (serve às duas abas) ---------- */
+/* ---------- Seletor de pastas (serve às abas 1 e 2) ---------- */
 let pastaAtual = "", paiAtual = null, alvoSeletor = "pasta";
 async function navegar(p){
   try{
@@ -501,8 +639,20 @@ const IDS_B = {status:"status",barra:"barra",proc:"sProc",total:"sTotal",ok:"sOk
   tempo:"sTempo",con:"console",failsBox:"failsBox",failsBody:"failsBody",abrir:"btnAbrir",card:"progCard",run:"btnRun",stop:"btnStop"};
 const IDS_S = {status:"iStatus",barra:"iBarra",proc:"iProc",total:"iTotal",ok:"iOk",ex:"iEx",inv:"iInv",fal:"iFal",
   tempo:"iTempo",con:"iConsole",failsBox:"iFailsBox",failsBody:"iFailsBody",abrir:"iAbrir",card:"iProg",run:"iRun",stop:"iStop"};
+const IDS_C = {status:"cStatus",barra:"cBarra",proc:"cProc",total:"cTotal",ok:"cOk",ex:"cEx",inv:"cInv",fal:"cFal",
+  tempo:"cTempo",con:"cConsole",failsBox:"cFailsBox",failsBody:"cFailsBody",abrir:"cAbrir",card:"cProg",run:"cRun",stop:"cStop"};
 const AB = new Acomp(IDS_B, "/api/status");
 const AS = new Acomp(IDS_S, "/api/sisgi/status");
+const AC = new Acomp(IDS_C, "/api/cat/status");
+const pollCat = AC.poll.bind(AC);
+AC.poll = async () => {   // além do padrão: botão do relatório e rótulo "seriam categorizados" na simulação
+  const d = await pollCat();
+  if(d){ $("cRel").classList.toggle("hidden", !d.relatorio);
+         $("cAbrir").classList.toggle("hidden", !d.relatorio);
+         $("cOkTxt").textContent = d.simulado ? "seriam gravados" : "gravados";
+         $("cCor").textContent = fmt(d.corretos || 0); }
+  return d;
+};
 
 /* ---------- Execução: download ---------- */
 $("btnRun").onclick = async () => {
@@ -541,6 +691,80 @@ $("iRun").onclick = async () => {
 $("iStop").onclick = async () => { $("iStop").disabled = true; try{ await post("/api/sisgi/parar"); }catch(e){ showErr(e.message,"iErro"); } };
 $("iAbrir").onclick = () => post("/api/abrir-pasta?de=sisgi").catch(e=>showErr(e.message,"iErro"));
 
+/* ---------- Áreas "clique ou arraste" (mesmo comportamento da aba 1) ---------- */
+function areaArquivo(dropId, inputId, aoEscolher){
+  const d = $(dropId), inp = $(inputId);
+  d.onclick = () => inp.click();
+  d.onkeydown = e => { if(e.key==="Enter"||e.key===" "){ e.preventDefault(); inp.click(); } };
+  ["dragenter","dragover"].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.add("over"); }));
+  ["dragleave","drop"].forEach(ev => d.addEventListener(ev, e => { e.preventDefault(); d.classList.remove("over"); }));
+  d.addEventListener("drop", e => { if(e.dataTransfer.files.length) aoEscolher([...e.dataTransfer.files]); });
+  inp.onchange = e => { if(e.target.files.length) aoEscolher([...e.target.files]); e.target.value = ""; };
+}
+
+/* Aba 2: XMLs enviados pelo navegador são copiados para a pasta de importação */
+areaArquivo("iDrop", "iFiles", async files => {
+  showErr("", "iErro"); $("iEnviando").classList.remove("hidden");
+  const fd = new FormData(); fd.append("pasta", $("iPasta").value);
+  files.forEach(f => fd.append("arquivos", f));
+  try{
+    const d = await api("/api/sisgi/xmls", {method:"POST", body:fd});
+    $("iPasta").value = d.pasta; store("ipasta", d.pasta);
+    $("iFilesNome").textContent = `${fmt(d.salvos)} XML(s) copiado(s)`;
+    $("iFilesMeta").textContent = `A pasta tem ${fmt(d.total)} XML(s).` +
+      (d.n_ignorados ? ` ${d.n_ignorados} arquivo(s) ignorado(s) (não são .xml).` : "");
+    $("iDrop").classList.add("hidden"); $("iFilesInfo").classList.remove("hidden");
+  }catch(e){ showErr(e.message, "iErro"); }
+  $("iEnviando").classList.add("hidden");
+});
+$("iFilesMais").onclick = () => $("iFiles").click();
+
+/* ---------- Execução: categorizar no SISGI ---------- */
+const esc = t => String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+async function conferirPlanilha(){
+  showErr("", "cErro");
+  try{
+    const d = await post("/api/cat/testar", {});
+    $("cFileMeta").textContent = `na pasta do programa · ${fmt(d.regras)} palavras-chave ativas` +
+      (d.n_avisos ? ` · ${d.n_avisos} linha(s) com problema` : "");
+    $("cPlanInfo").innerHTML = d.n_avisos
+      ? `<span style="color:var(--warn)">${d.n_avisos} linha(s) com problema:</span><br>` + d.avisos.map(esc).join("<br>")
+      : "Planilha conferida: nenhum problema encontrado. Para acrescentar regras: Abrir no Excel, editar, salvar, fechar e Conferir.";
+  }catch(e){ $("cPlanInfo").textContent = ""; showErr(e.message, "cErro"); }
+}
+$("cConferir").onclick = conferirPlanilha;
+$("cAbrirPlan").onclick = () => post("/api/cat/abrir", {}).catch(e=>showErr(e.message,"cErro"));
+$("cTestar").onclick = async () => {
+  showErr("", "cErro");
+  if(!$("cTeste").value.trim()) return;
+  try{
+    const d = await post("/api/cat/testar", {descricao:$("cTeste").value});
+    const r = d.resultado;
+    $("cTesteRes").innerHTML = r
+      ? `✔ <b>${esc(r.categoria || "(categoria pela subcategoria)")}</b> › <b>${esc(r.subcategoria)}</b><br>pela palavra-chave “${esc(r.palavra)}” (linha ${r.linha} da planilha)`
+      : `✖ Nenhuma palavra-chave reconhece esta descrição — o item ficaria sem categoria.`;
+  }catch(e){ showErr(e.message, "cErro"); }
+};
+$("cTeste").onkeydown = e => { if(e.key === "Enter") $("cTestar").click(); };
+$("cFiltro").onchange = () => $("cAvisoTodas").classList.toggle("hidden", $("cFiltro").value !== "todas");
+$("cRun").onclick = async () => {
+  showErr("", "cErro");
+  const simular = $("cSimular").checked, todas = $("cFiltro").value === "todas";
+  if(!simular && !confirm((todas ? "ATENÇÃO: a categoria de itens JÁ CONFERIDOS será trocada quando for diferente da planilha.\n\n" : "") +
+       "Gravar as categorias no SISGI?\n\nSe ainda não conferiu, rode antes com \"Apenas simular\" e veja o relatório.")) return;
+  const body = { url:$("cUrl").value, filtro:$("cFiltro").value, busca:$("cBusca").value, mes:$("cMes").value,
+                 lotacao:$("cLotacao").value, limite:$("cLimite").value, simular };
+  try{
+    await post("/api/cat/iniciar", body);
+    store("curl",$("cUrl").value);
+    $("cRel").classList.add("hidden");
+    AC.iniciar();
+  }catch(e){ showErr(e.message, "cErro"); }
+};
+$("cStop").onclick = async () => { $("cStop").disabled = true; try{ await post("/api/cat/parar"); }catch(e){ showErr(e.message,"cErro"); } };
+$("cAbrir").onclick = () => post("/api/abrir-pasta?de=cat").catch(e=>showErr(e.message,"cErro"));
+$("cRel").onclick = () => post("/api/cat/abrir", {qual:"relatorio"}).catch(e=>showErr(e.message,"cErro"));
+
 $("btnEncerrar").onclick = async e => {
   e.preventDefault();
   if(!confirm("Encerrar o programa? Você precisará abri-lo de novo para usar.")) return;
@@ -555,12 +779,18 @@ $("btnEncerrar").onclick = async e => {
   const i = load("inicio"), f = load("fim"); if(i) $("inicio").value = i; if(f) $("fim").value = f;
   const ip = load("ipasta"); if(ip) $("iPasta").value = ip;
   try{ $("iUrl").value = load("iurl") || (await api("/api/sisgi/padrao")).url; }catch(e){}
-  if(load("aba") === "sisgi") aba("sisgi");
+  try{ localStorage.removeItem("nfe_cplanilha"); }catch(e){}  // versões anteriores guardavam outro caminho
+  try{ const c = await api("/api/cat/padrao");
+       $("cUrl").value = load("curl") || load("iurl") || c.url;
+       conferirPlanilha(); }catch(e){}
+  if(load("aba") === "sisgi" || load("aba") === "cat") aba(load("aba"));
   try{ // reata a uma execução em andamento (ex.: página recarregada)
     const b = await api("/api/status?desde=0");
     if(b.status !== "ocioso"){ AB.el("card").classList.remove("hidden"); AB.polling(); }
     const s = await api("/api/sisgi/status?desde=0");
     if(s.status !== "ocioso"){ AS.el("card").classList.remove("hidden"); AS.polling(); aba("sisgi"); }
+    const c = await api("/api/cat/status?desde=0");
+    if(c.status !== "ocioso"){ AC.el("card").classList.remove("hidden"); AC.polling(); aba("cat"); }
   }catch(e){}
 })();
 </script>
