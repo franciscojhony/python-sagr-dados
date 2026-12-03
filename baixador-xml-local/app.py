@@ -895,7 +895,8 @@ def api_sisgi_status():
 # --------------------------------------------------------------------------- #
 # Etapa 3 — Categorizar as despesas no SISGI pela planilha de palavras-chave
 # --------------------------------------------------------------------------- #
-from categorizador import Dicionario, caminho_padrao  # noqa: E402
+from categorizador import (Dicionario, PlanilhaAberta, adicionar_regra, caminho_padrao,  # noqa: E402
+                           listar_categorias)
 
 CAT = Job()
 CAT.relatorio = ""
@@ -1266,6 +1267,31 @@ def api_cat_testar():
         out["resultado"] = ({"palavra": r.texto, "linha": r.linha, "categoria": r.categoria,
                              "subcategoria": r.subcategoria} if r else None)
     return jsonify(out)
+
+
+@app.get("/api/cat/categorias")
+def api_cat_categorias():
+    """Categorias e subcategorias da aba CATEGORIAS, para as listas do formulário."""
+    try:
+        return jsonify(arvore=listar_categorias(PLANILHA_REGRAS))
+    except Exception as e:  # noqa: BLE001
+        return jsonify(erro=str(e)), 400
+
+
+@app.post("/api/cat/regra")
+def api_cat_regra():
+    """Acrescenta uma palavra-chave na planilha (formulário 'Nova palavra-chave')."""
+    d = request.get_json(force=True)
+    try:
+        r = adicionar_regra(PLANILHA_REGRAS, d.get("palavra"), d.get("categoria"), d.get("subcategoria"),
+                            d.get("observacao") or "")
+    except PlanilhaAberta as e:
+        return jsonify(erro=str(e), aberta=True), 409
+    except ValueError as e:
+        return jsonify(erro=str(e)), 400
+    except Exception as e:  # noqa: BLE001
+        return jsonify(erro=f"Não consegui gravar na planilha: {e}"), 500
+    return jsonify(r)
 
 
 def nome_seguro(nome):

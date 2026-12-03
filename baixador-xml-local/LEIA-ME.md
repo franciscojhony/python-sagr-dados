@@ -39,6 +39,11 @@ Dá categoria e subcategoria aos itens das notas pela **descrição do produto**
    e subcategoria". Clique em *Abrir no Excel* para editar (a aba *LEIA-ME* explica as regras), salve, feche e
    clique em *Conferir*. Em *Testar uma descrição* você vê na hora qual categoria uma descrição receberia.
    O programa usa sempre a `categorias_despesas.xlsx` desta pasta: não renomeie nem mova o arquivo.
+   - **Nova palavra-chave** (sem abrir o Excel): informe a palavra, escolha a categoria e a subcategoria
+     (as listas vêm da aba *CATEGORIAS*) e clique em *Adicionar*. A linha entra no fim da aba *PALAVRAS-CHAVE*
+     com ORIGEM = TELA e a data. A planilha precisa estar **fechada no Excel**. Palavra-chave repetida não é
+     gravada: o programa mostra a linha que já existe (para alterá-la, use o Excel). Depois de *Testar* uma
+     descrição, o link "usar no formulário" copia a descrição para a palavra-chave (apague o que não for o produto).
 2. **Quais itens:** *Sem categoria* (o normal), *Sem subcategoria* ou *Sugeridas pelo SISGI* (confirma
    quando a planilha concorda; se a categoria for a mesma e só a subcategoria diferir, corrige a subcategoria;
    categoria diferente fica como divergente). Dá para filtrar por descrição, mês e escola, e limitar a quantidade.

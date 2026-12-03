@@ -106,6 +106,12 @@
   .item:hover{ background:var(--info-bg); color:var(--brand-dark); }
   .dlg footer{ display:flex; gap:8px; justify-content:space-between; padding:14px 22px; border-top:1px solid var(--border); flex-wrap:wrap; }
 
+  /* formulário "Nova palavra-chave" (aba 3, card 1) */
+  .novaregra{ display:grid; grid-template-columns:1.2fr 1fr 1.3fr; gap:12px; }
+  @media (max-width:760px){ .novaregra{ grid-template-columns:1fr; } }
+  .link-btn{ background:none; border:none; padding:0; color:var(--brand); text-decoration:underline; cursor:pointer; font-size:inherit; }
+  .link-btn:hover:not(:disabled){ box-shadow:none; color:var(--brand-light); }
+
   /* janela de ajuda */
   .btn-ajuda{ margin-left:auto; padding:4px 12px; font-size:0.8rem; border-radius:999px; }
   /* TAMANHO DA JANELA DE AJUDA: altere os dois valores em px abaixo (o texto ganha barra de rolagem se não couber) */
@@ -409,6 +415,18 @@
           <button id="cTestar" type="button">Testar</button>
         </div>
         <div class="hint" id="cTesteRes"></div>
+
+        <label class="mt" for="cNovaPalavra">➕ Nova palavra-chave <small style="font-weight:400">(grava uma linha no fim da planilha)</small></label>
+        <div class="novaregra">
+          <div><label for="cNovaPalavra">Palavra-chave</label><input id="cNovaPalavra" type="text" placeholder="ex.: MUSC BOVINO"></div>
+          <div><label for="cNovaCat">Categoria</label><select id="cNovaCat"><option value="">— escolha —</option></select></div>
+          <div><label for="cNovaSub">Subcategoria</label><select id="cNovaSub" disabled><option value="">— escolha a categoria —</option></select></div>
+        </div>
+        <div class="pathrow mt">
+          <input id="cNovaObs" type="text" placeholder="Observação (opcional): ex.: corrigido com a nutrição">
+          <button id="cNovaAdd" type="button" class="primary">Adicionar</button>
+        </div>
+        <div class="hint" id="cNovaRes">A planilha precisa estar <b>fechada no Excel</b>. Use * no fim para aceitar o começo da palavra (ex.: DETERG*).</div>
       </div>
       <div class="card">
         <h3>
@@ -819,10 +837,10 @@ async function conferirPlanilha(){
       (d.n_avisos ? ` · ${d.n_avisos} linha(s) com problema` : "");
     $("cPlanInfo").innerHTML = d.n_avisos
       ? `<span style="color:var(--warn)">${d.n_avisos} linha(s) com problema:</span><br>` + d.avisos.map(esc).join("<br>")
-      : "Planilha conferida: nenhum problema encontrado. Para acrescentar regras: Abrir no Excel, editar, salvar, fechar e Conferir.";
+      : "Planilha conferida: nenhum problema encontrado. Para acrescentar regras: use “Nova palavra-chave” abaixo ou Abrir no Excel (editar, salvar, fechar e Conferir).";
   }catch(e){ $("cPlanInfo").textContent = ""; showErr(e.message, "cErro"); }
 }
-$("cConferir").onclick = conferirPlanilha;
+$("cConferir").onclick = () => { conferirPlanilha(); carregarCategorias(); };
 $("cAbrirPlan").onclick = () => post("/api/cat/abrir", {}).catch(e=>showErr(e.message,"cErro"));
 $("cTestar").onclick = async () => {
   showErr("", "cErro");
@@ -830,11 +848,56 @@ $("cTestar").onclick = async () => {
   try{
     const d = await post("/api/cat/testar", {descricao:$("cTeste").value});
     const r = d.resultado;
-    $("cTesteRes").innerHTML = r
+    $("cTesteRes").innerHTML = (r
       ? `✔ <b>${esc(r.categoria || "(categoria pela subcategoria)")}</b> › <b>${esc(r.subcategoria)}</b><br>pela palavra-chave “${esc(r.palavra)}” (linha ${r.linha} da planilha)`
-      : `✖ Nenhuma palavra-chave reconhece esta descrição — o item ficaria sem categoria.`;
+      : `✖ Nenhuma palavra-chave reconhece esta descrição — o item ficaria sem categoria.`)
+      + ` · <button type="button" class="link-btn" id="cUsarForm">usar no formulário “Nova palavra-chave”</button>`;
+    $("cUsarForm").onclick = () => { $("cNovaPalavra").value = $("cTeste").value.trim().toUpperCase(); $("cNovaPalavra").focus(); };
   }catch(e){ showErr(e.message, "cErro"); }
 };
+
+/* ---------- Nova palavra-chave (grava na planilha) ---------- */
+let arvoreCat = {};
+async function carregarCategorias(){
+  try{
+    arvoreCat = (await api("/api/cat/categorias")).arvore || {};
+    const atual = $("cNovaCat").value;
+    $("cNovaCat").innerHTML = `<option value="">— escolha —</option>` +
+      Object.keys(arvoreCat).map(c => `<option${c===atual?" selected":""}>${esc(c)}</option>`).join("");
+    montarSubs();
+  }catch(e){ $("cNovaRes").textContent = "Não consegui ler as categorias da planilha: " + e.message; }
+}
+function montarSubs(){
+  const subs = arvoreCat[$("cNovaCat").value] || [];
+  $("cNovaSub").disabled = !subs.length;
+  $("cNovaSub").innerHTML = subs.length
+    ? `<option value="">— escolha —</option>` + subs.map(s => `<option>${esc(s)}</option>`).join("")
+    : `<option value="">— escolha a categoria —</option>`;
+}
+$("cNovaCat").onchange = montarSubs;
+$("cNovaAdd").onclick = async () => {
+  const palavra = $("cNovaPalavra").value.trim(), categoria = $("cNovaCat").value, subcategoria = $("cNovaSub").value;
+  const res = $("cNovaRes");
+  if(!palavra || !categoria || !subcategoria){ res.innerHTML = `<span style="color:var(--warn)">Preencha a palavra-chave, a categoria e a subcategoria.</span>`; return; }
+  $("cNovaAdd").disabled = true;
+  try{
+    const d = await post("/api/cat/regra", {palavra, categoria, subcategoria, observacao:$("cNovaObs").value});
+    if(d.existe){
+      const x = d.existe;
+      res.innerHTML = `<span style="color:var(--warn)">Esta palavra-chave já existe na linha ${x.linha}` +
+        (x.ativa ? "" : " (<b>desativada</b>)") + `: <b>${esc(x.categoria || "")}</b> › <b>${esc(x.subcategoria || "")}</b>. ` +
+        `Nada foi gravado. Para mudar essa linha, use Abrir no Excel.</span>`;
+    }else{
+      res.innerHTML = `<span style="color:var(--ok)">✔ Linha ${d.linha} adicionada: <b>${esc(palavra.toUpperCase())}</b> → ${esc(categoria)} › ${esc(subcategoria)}.</span>`;
+      $("cNovaPalavra").value = ""; $("cNovaObs").value = "";
+      conferirPlanilha();
+      if($("cTeste").value.trim()) $("cTestar").click();
+    }
+  }catch(e){ res.innerHTML = `<span style="color:var(--err)">${esc(e.message)}</span>`; }
+  $("cNovaAdd").disabled = false;
+};
+$("cNovaPalavra").onkeydown = e => { if(e.key === "Enter") $("cNovaAdd").click(); };
+carregarCategorias();
 $("cTeste").onkeydown = e => { if(e.key === "Enter") $("cTestar").click(); };
 $("cFiltro").onchange = () => $("cAvisoTodas").classList.toggle("hidden", $("cFiltro").value !== "todas");
 $("cRun").onclick = async () => {

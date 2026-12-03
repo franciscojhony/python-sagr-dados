@@ -202,5 +202,147 @@ class Dicionario:
         return mapa, avisos
 
 
+ABA_CATEGORIAS = "CATEGORIAS"
+
+
+class PlanilhaAberta(Exception):
+    """A planilha está aberta no Excel (o arquivo fica travado para gravação)."""
+
+
+def _cabecalho(ws):
+    """(linha do cabeçalho, {nome normalizado: nº da coluna}) da aba PALAVRAS-CHAVE."""
+    for r in range(1, 11):
+        nomes = {normalizar(ws.cell(r, c).value): c for c in range(1, ws.max_column + 1) if ws.cell(r, c).value}
+        if "PALAVRA CHAVE" in nomes and "SUBCATEGORIA" in nomes:
+            return r, nomes
+    raise ValueError(f"Não encontrei o cabeçalho PALAVRA-CHAVE / SUBCATEGORIA na aba {ABA_REGRAS}.")
+
+
+def listar_categorias(caminho):
+    """Categorias e subcategorias da aba CATEGORIAS: {categoria: [subcategorias]} (na ordem da aba)."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(str(caminho), read_only=True, data_only=True)
+    try:
+        if ABA_CATEGORIAS not in wb.sheetnames:
+            raise ValueError(f"A planilha não tem a aba {ABA_CATEGORIAS}.")
+        arvore = {}
+        for lin in wb[ABA_CATEGORIAS].iter_rows(min_row=2, max_col=2, values_only=True):
+            cat, sub = (" ".join(str(v or "").split()) for v in (lin + (None, None))[:2])
+            if cat and sub:
+                arvore.setdefault(cat, [])
+                if sub not in arvore[cat]:
+                    arvore[cat].append(sub)
+        return arvore
+    finally:
+        wb.close()
+
+
+def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", origem="TELA"):
+    """
+    Acrescenta uma linha na aba PALAVRAS-CHAVE (no fim, com o mesmo formato da linha anterior).
+    Recusa palavra-chave repetida (devolve a linha existente) e categoria/subcategoria fora da aba CATEGORIAS.
+    Devolve {"linha": n} ou {"existe": {...}}. Levanta PlanilhaAberta se o Excel estiver com o arquivo aberto.
+    """
+    import copy
+    import os
+    from datetime import date
+
+    import openpyxl
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    caminho = str(caminho)
+    palavra = " ".join(str(palavra or "").upper().split())
+    categoria = " ".join(str(categoria or "").split())
+    subcategoria = " ".join(str(subcategoria or "").split())
+    nova = Regra(palavra, categoria, subcategoria, 0)
+    if not nova.termos:
+        raise ValueError("Informe a palavra-chave (só palavras de ligação ou pontuação não servem).")
+    arvore = listar_categorias(caminho)
+    if categoria not in arvore:
+        raise ValueError(f"Categoria '{categoria}' não está na aba {ABA_CATEGORIAS}.")
+    if subcategoria not in arvore[categoria]:
+        raise ValueError(f"Subcategoria '{subcategoria}' não pertence a '{categoria}' na aba {ABA_CATEGORIAS}.")
+
+    # o Excel trava o arquivo enquanto está aberto: testa antes de ler, para não perder nada
+    pasta, nome = os.path.split(caminho)
+    try:
+        with open(caminho, "r+b"):
+            pass
+    except PermissionError:
+        raise PlanilhaAberta("A planilha está aberta no Excel. Salve, feche o Excel e tente de novo.") from None
+    if os.path.exists(os.path.join(pasta, "~$" + nome)):
+        raise PlanilhaAberta("A planilha parece estar aberta no Excel (há o arquivo ~$ de bloqueio). "
+                             "Salve, feche o Excel e tente de novo.")
+
+    wb = openpyxl.load_workbook(caminho)
+    ws = wb[ABA_REGRAS]
+    n_cab, col = _cabecalho(ws)
+    c_pal, c_sub = col["PALAVRA CHAVE"], col["SUBCATEGORIA"]
+    c_cat, c_ativa = col.get("CATEGORIA"), col.get("ATIVA")
+    c_orig, c_obs = col.get("ORIGEM"), col.get("OBSERVACAO")
+
+    ultima = n_cab
+    for r in range(n_cab + 1, ws.max_row + 1):
+        texto = ws.cell(r, c_pal).value
+        if texto is None or not str(texto).strip():
+            if not ws.cell(r, c_sub).value:
+                continue
+        ultima = r
+        if texto and tuple(Regra(str(texto), "", "", r).termos) == tuple(nova.termos):
+            ativa = normalizar(ws.cell(r, c_ativa).value if c_ativa else "") in SIM
+            existe = {"linha": r, "palavra": str(texto), "ativa": ativa,
+                      "categoria": ws.cell(r, c_cat).value if c_cat else "",
+                      "subcategoria": ws.cell(r, c_sub).value}
+            wb.close()
+            return {"existe": existe}
+
+    nova_lin = ultima + 1
+    valores = {c_pal: palavra, c_cat: categoria, c_sub: subcategoria, c_ativa: "SIM", c_orig: origem,
+               c_obs: f"{date.today():%d/%m/%Y}: " + (observacao.strip() or "incluída pela tela do programa")}
+    for c in range(1, ws.max_column + 1):
+        cel, modelo = ws.cell(nova_lin, c), ws.cell(ultima, c)
+        if ultima > n_cab and modelo.has_style:
+            cel._style = copy.copy(modelo._style)
+        if c in valores and c is not None:
+            cel.value = valores[c]
+
+    # o openpyxl descarta as listas suspensas que o Excel grava como "extensão": recria as três
+    letra = openpyxl.utils.get_column_letter
+    wc = wb[ABA_CATEGORIAS]
+    n_sub = max((r for r in range(2, wc.max_row + 1) if wc.cell(r, 2).value), default=2)
+    n_lst = max((r for r in range(2, wc.max_row + 1) if wc.cell(r, 6).value), default=2)
+    fim = max(5000, nova_lin + 1000)
+    ws.data_validations.dataValidation = []
+    listas = []
+    if c_cat and normalizar(wc.cell(1, 6).value) == "LISTA CATEGORIAS":
+        listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!$F$2:$F${n_lst}", allow_blank=True,
+                                      showErrorMessage=True, errorTitle="Categoria",
+                                      error="Escolha uma categoria da lista (aba CATEGORIAS)."), c_cat))
+    listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!$B$2:$B${n_sub}", allow_blank=True,
+                                  showErrorMessage=True, errorTitle="Subcategoria",
+                                  error="Escolha uma subcategoria da lista (aba CATEGORIAS)."), c_sub))
+    if c_ativa:
+        listas.append((DataValidation(type="list", formula1='"SIM,NÃO"', allow_blank=True), c_ativa))
+    for dv, c in listas:
+        ws.add_data_validation(dv)
+        dv.add(f"{letra(c)}{n_cab + 1}:{letra(c)}{fim}")
+    if ws.auto_filter.ref:
+        ws.auto_filter.ref = f"A{n_cab}:{letra(ws.max_column)}{nova_lin}"
+
+    # grava numa cópia e troca no fim: se algo falhar, a planilha original fica intacta
+    tmp = os.path.join(pasta, f".tmp_{os.getpid()}_{nome}")
+    try:
+        wb.save(tmp)
+        os.replace(tmp, caminho)
+    except PermissionError:
+        raise PlanilhaAberta("Não consegui gravar: a planilha está aberta no Excel. Feche e tente de novo.") from None
+    finally:
+        wb.close()
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return {"linha": nova_lin}
+
+
 def caminho_padrao(base=None):
     return str(Path(base or Path(__file__).resolve().parent) / "categorias_despesas.xlsx")
