@@ -106,6 +106,28 @@
   .item:hover{ background:var(--info-bg); color:var(--brand-dark); }
   .dlg footer{ display:flex; gap:8px; justify-content:space-between; padding:14px 22px; border-top:1px solid var(--border); flex-wrap:wrap; }
 
+  /* janela de ajuda */
+  .btn-ajuda{ margin-left:auto; padding:4px 12px; font-size:0.8rem; border-radius:999px; }
+  /* TAMANHO DA JANELA DE AJUDA: altere os dois valores em px abaixo (o texto ganha barra de rolagem se não couber) */
+  .dlg.ajuda{
+    --ajuda-largura: 930px;   /* largura */
+    --ajuda-altura:  560px;   /* altura máxima */
+    width:min(var(--ajuda-largura), 100%);
+    max-height:min(var(--ajuda-altura), 90vh);
+    --ajuda-topo-1: #2f74c0;  /* cor do topo (lado esquerdo) */
+    --ajuda-topo-2: #1a5a9e;  /* cor do topo (lado direito) */
+  }
+  .dlg.ajuda header{ background:linear-gradient(135deg, var(--ajuda-topo-1), var(--ajuda-topo-2)); }
+  .dlg .texto{ padding:16px 22px; overflow:auto; font-size:0.9rem; line-height:1.5; color:var(--text-primary); }
+  .dlg .texto h4{ margin:16px 0 6px; color:var(--brand-dark); font-size:0.95rem; }
+  .dlg .texto h4:first-child{ margin-top:0; }
+  .dlg .texto ul{ margin:4px 0 8px; padding-left:20px; }
+  .dlg .texto table{ width:100%; border-collapse:collapse; font-size:0.85rem; margin:6px 0 10px; }
+  .dlg .texto th, .dlg .texto td{ border:1px solid var(--border); padding:6px 8px; text-align:left; vertical-align:top; }
+  .dlg .texto th{ background:var(--surface); color:var(--brand-dark); }
+  .dlg .texto .atencao{ background:var(--warn-bg); border-left:4px solid var(--warn); padding:8px 12px; border-radius:6px; margin:8px 0; }
+  .dlg footer.fim{ justify-content:flex-end; }
+
 
   .tabs{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:22px; }
   .tabs button{ background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.28); padding:9px 22px; border-radius:999px; font-weight:600; }
@@ -392,12 +414,13 @@
         <h3>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"></path></svg>
           2. Quais itens
+          <button id="cAjudaItens" type="button" class="btn-ajuda" title="O que cada opção faz">❓ Ajuda</button>
         </h3>
         <label for="cFiltro">Itens do SISGI</label>
         <select id="cFiltro">
           <option value="sem">Sem categoria</option>
           <option value="sem_sub">Sem subcategoria (completa a subcategoria)</option>
-          <option value="sugerida">Sugeridas pelo SISGI (confirma se a planilha concordar)</option>
+          <option value="sugerida">Sugeridas pelo SISGI (confirma ou corrige a subcategoria, se a categoria for a mesma)</option>
           <option value="todas">Corrigir todos os itens (a planilha prevalece, inclusive nos já conferidos)</option>
         </select>
         <div class="hint hidden" id="cAvisoTodas" style="color:var(--warn)">
@@ -485,8 +508,75 @@
   </div>
 </div>
 
+<div class="modal" id="ajudaItens" role="dialog" aria-modal="true" aria-labelledby="ajudaItensTit">
+  <div class="dlg ajuda">
+    <header id="ajudaItensTit">Ajuda - 2. Quais itens</header>
+    <div class="texto">
+      <p>Este card escolhe <b>quais itens das notas</b> o programa vai ler no SISGI. Para cada item lido, ele procura
+        na planilha (card 1) uma palavra-chave que apareça na descrição do produto e decide a categoria e a subcategoria.
+        Item que nenhuma palavra-chave reconhece <b>nunca é alterado</b>.</p>
+
+      <h4>Itens do SISGI: as 4 opções</h4>
+      <table>
+        <thead><tr><th style="width:26%">Opção</th><th>Quais itens lê</th><th>O que faz</th></tr></thead>
+        <tbody>
+          <tr><td><b>Sem categoria</b><br><small>(o uso normal)</small></td>
+            <td>Itens que ainda não têm categoria: em geral, as notas recém-importadas.</td>
+            <td>Grava a categoria e a subcategoria da planilha.</td></tr>
+          <tr><td><b>Sem subcategoria</b></td>
+            <td>Itens que já têm categoria, mas falta a subcategoria.</td>
+            <td>Completa a subcategoria, desde que a planilha indique a <b>mesma categoria</b>. Se indicar outra, o item fica como está e aparece como <i>divergente</i> no relatório.</td></tr>
+          <tr><td><b>Sugeridas pelo SISGI</b></td>
+            <td>Itens que o SISGI preencheu sozinho (copiando o último item igual), mas que ninguém conferiu.</td>
+            <td>Se a planilha concorda, <b>confirma</b> a sugestão. Se a categoria é a mesma e só a subcategoria difere
+              (ex.: MUSC BOVINO sugerido em CARNES), <b>corrige a subcategoria</b> pela planilha.
+              Se a planilha indica <b>outra categoria</b>, o item fica como está e aparece como <i>divergente</i>.</td></tr>
+          <tr><td><b>Corrigir todos os itens</b></td>
+            <td>Todos os itens, inclusive os já conferidos.</td>
+            <td>A <b>planilha prevalece</b>: troca a categoria de qualquer item diferente da planilha, completa os que faltam e confirma as sugestões iguais. Itens já corretos ficam como estão.</td></tr>
+        </tbody>
+      </table>
+      <div class="atencao"><b>Cuidado com “Corrigir todos os itens”:</b> ele altera até o que alguém já conferiu à mão.
+        Serve para consertar erros antigos (ex.: <i>TE ROSCAVEL</i> lançado como alimento). Use sempre junto com
+        <b>Descrição contém</b> e rode antes com <b>Apenas simular</b>.</div>
+
+      <h4>Filtros (opcionais, podem ser combinados)</h4>
+      <ul>
+        <li><b>Descrição contém:</b> só os itens com esse texto na descrição (ex.: ROSCAVEL). Usa a mesma busca da tela de despesas do SISGI.</li>
+        <li><b>Mês:</b> só as notas desse mês de emissão. Use um mês por vez quando houver muitos itens, para o programa não ficar lento.
+          Vazio = todos os meses. <i>Atenção: um item fora do mês escolhido não é lido, mesmo que a planilha tenha regra para ele.</i></li>
+        <li><b>Cód. escola:</b> só uma escola (código da lotação). Vazio = todas as escolas que o seu usuário vê.</li>
+        <li><b>Limite de itens:</b> para no número informado (ex.: 50). Bom para um primeiro teste.</li>
+      </ul>
+
+      <h4>Exemplos</h4>
+      <ul>
+        <li>Notas de novembro recém-importadas: <b>Sem categoria</b> + Mês = 11/2026.</li>
+        <li>Corrigir um produto lançado errado: <b>Corrigir todos os itens</b> + Descrição contém = ROSCAVEL + <b>Apenas simular</b>; confira o relatório e depois rode gravando.</li>
+        <li>Conferir o que o SISGI sugeriu numa escola: <b>Sugeridas pelo SISGI</b> + Cód. escola.</li>
+      </ul>
+
+      <h4>No relatório (Excel)</h4>
+      <ul>
+        <li><b>Sem regra:</b> nenhuma palavra-chave reconheceu o item. Acrescente a palavra na planilha.</li>
+        <li><b>Divergente:</b> a planilha indica outra categoria e o modo escolhido não deixa trocar. Confira quem está certo.</li>
+        <li><b>Já estava correto:</b> nada a fazer.</li>
+      </ul>
+    </div>
+    <footer class="fim"><button id="ajudaItensOk" type="button" class="primary">Entendi</button></footer>
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
+(() => {  // janela de ajuda do card "2. Quais itens"
+  const m = document.getElementById("ajudaItens");
+  const fechar = () => m.classList.remove("on");
+  document.getElementById("cAjudaItens").onclick = () => { m.classList.add("on"); document.getElementById("ajudaItensOk").focus(); };
+  document.getElementById("ajudaItensOk").onclick = fechar;
+  m.addEventListener("click", e => { if (e.target === m) fechar(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && m.classList.contains("on")) fechar(); });
+})();
 const fmt = n => Number(n).toLocaleString("pt-BR");
 let totalLinhas = 0;
 

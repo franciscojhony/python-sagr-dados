@@ -1153,9 +1153,9 @@ def executar_categorizacao(cfg, dic):
             elif cfg["filtro"] != "sem" and str(alvo[0]) != cat_atual:
                 res = "Divergente: a planilha indica outra categoria (não alterado)"
                 CAT.invalidas += 1
-            elif cfg["filtro"] == "sugerida" and sub_atual and str(alvo[1]) != sub_atual:
-                res = "Divergente: a planilha indica outra subcategoria (não alterado)"
-                CAT.invalidas += 1
+            elif cfg["filtro"] == "sugerida" and not igual:
+                # mesma categoria, subcategoria diferente (ou vazia): a planilha corrige a subcategoria
+                acao = "corrigido (subcategoria)"
             else:
                 acao = "confirmado" if cfg["filtro"] == "sugerida" else "categorizado"
             if acao:

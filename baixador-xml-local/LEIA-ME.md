@@ -39,8 +39,9 @@ Dá categoria e subcategoria aos itens das notas pela **descrição do produto**
    e subcategoria". Clique em *Abrir no Excel* para editar (a aba *LEIA-ME* explica as regras), salve, feche e
    clique em *Conferir*. Em *Testar uma descrição* você vê na hora qual categoria uma descrição receberia.
    O programa usa sempre a `categorias_despesas.xlsx` desta pasta: não renomeie nem mova o arquivo.
-2. **Quais itens:** *Sem categoria* (o normal), *Sem subcategoria* ou *Sugeridas pelo SISGI* (só confirma
-   quando a planilha concorda com a sugestão). Dá para filtrar por descrição, mês e escola, e limitar a quantidade.
+2. **Quais itens:** *Sem categoria* (o normal), *Sem subcategoria* ou *Sugeridas pelo SISGI* (confirma
+   quando a planilha concorda; se a categoria for a mesma e só a subcategoria diferir, corrige a subcategoria;
+   categoria diferente fica como divergente). Dá para filtrar por descrição, mês e escola, e limitar a quantidade.
    - *Corrigir todos os itens*: a planilha prevalece — troca a categoria **até de itens já conferidos** quando
      for diferente da planilha. Serve para corrigir erros antigos (ex.: TE ROSCAVEL lançado como alimento).
      Use junto com *Descrição contém* (ex.: ROSCAVEL) e sempre simule antes. Corrigir o histórico também
