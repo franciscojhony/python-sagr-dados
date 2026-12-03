@@ -218,6 +218,15 @@ def _cabecalho(ws):
     raise ValueError(f"Não encontrei o cabeçalho PALAVRA-CHAVE / SUBCATEGORIA na aba {ABA_REGRAS}.")
 
 
+def _colunas_categorias(cabecalho):
+    """Nº das colunas (1, 2, ...) da aba CATEGORIAS pelo nome do cabeçalho, em qualquer posição:
+    (CATEGORIA, SUBCATEGORIA, LISTA_CATEGORIAS ou None). Sem cabeçalho reconhecido: A e B."""
+    nomes = [normalizar(v) for v in cabecalho]
+    def achar(nome):
+        return nomes.index(nome) + 1 if nome in nomes else None
+    return achar("CATEGORIA") or 1, achar("SUBCATEGORIA") or 2, achar("LISTA CATEGORIAS")
+
+
 def listar_categorias(caminho):
     """Categorias e subcategorias da aba CATEGORIAS: {categoria: [subcategorias]} (na ordem da aba)."""
     import openpyxl
@@ -226,9 +235,12 @@ def listar_categorias(caminho):
     try:
         if ABA_CATEGORIAS not in wb.sheetnames:
             raise ValueError(f"A planilha não tem a aba {ABA_CATEGORIAS}.")
+        linhas = wb[ABA_CATEGORIAS].iter_rows(values_only=True)
+        k_cat, k_sub, _ = _colunas_categorias(next(linhas, ()))
         arvore = {}
-        for lin in wb[ABA_CATEGORIAS].iter_rows(min_row=2, max_col=2, values_only=True):
-            cat, sub = (" ".join(str(v or "").split()) for v in (lin + (None, None))[:2])
+        for lin in linhas:
+            lin = tuple(lin) + (None,) * max(0, max(k_cat, k_sub) - len(lin))
+            cat, sub = (" ".join(str(lin[k - 1] or "").split()) for k in (k_cat, k_sub))
             if cat and sub:
                 arvore.setdefault(cat, [])
                 if sub not in arvore[cat]:
@@ -310,16 +322,19 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
     # o openpyxl descarta as listas suspensas que o Excel grava como "extensão": recria as três
     letra = openpyxl.utils.get_column_letter
     wc = wb[ABA_CATEGORIAS]
-    n_sub = max((r for r in range(2, wc.max_row + 1) if wc.cell(r, 2).value), default=2)
-    n_lst = max((r for r in range(2, wc.max_row + 1) if wc.cell(r, 6).value), default=2)
+    _, k_sub, k_lst = _colunas_categorias([wc.cell(1, c).value for c in range(1, wc.max_column + 1)])
+    ultima_com_valor = lambda k: max((r for r in range(2, wc.max_row + 1) if wc.cell(r, k).value), default=2)  # noqa: E731
+    l_sub = letra(k_sub)
     fim = max(5000, nova_lin + 1000)
     ws.data_validations.dataValidation = []
     listas = []
-    if c_cat and normalizar(wc.cell(1, 6).value) == "LISTA CATEGORIAS":
-        listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!$F$2:$F${n_lst}", allow_blank=True,
-                                      showErrorMessage=True, errorTitle="Categoria",
+    if c_cat and k_lst:  # LISTA_CATEGORIAS em qualquer coluna da aba CATEGORIAS
+        l_lst = letra(k_lst)
+        listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_lst}$2:${l_lst}${ultima_com_valor(k_lst)}",
+                                      allow_blank=True, showErrorMessage=True, errorTitle="Categoria",
                                       error="Escolha uma categoria da lista (aba CATEGORIAS)."), c_cat))
-    listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!$B$2:$B${n_sub}", allow_blank=True,
+    listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_sub}$2:${l_sub}${ultima_com_valor(k_sub)}",
+                                  allow_blank=True,
                                   showErrorMessage=True, errorTitle="Subcategoria",
                                   error="Escolha uma subcategoria da lista (aba CATEGORIAS)."), c_sub))
     if c_ativa:

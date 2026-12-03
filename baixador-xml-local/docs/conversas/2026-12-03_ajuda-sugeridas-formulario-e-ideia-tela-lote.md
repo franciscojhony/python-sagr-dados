@@ -35,3 +35,29 @@
   - teste na homologação;
   - cópia dos arquivos para o `z:\`.
 - **Antes de implementar:** mostrar um esboço da tela ao usuário, como foi feito com a aba 3.
+
+## Rede (respostas, nada foi feito)
+- **Rodar em rede só pelo navegador, sem agente:** o Selenium abriria o Chrome no servidor, onde ninguém faz o login no SISGI nem resolve a verificação anti-robô. Seria preciso:
+  - aba 1: baixar por API (`nfe-xml/baixar_xml_meudanfe_api.ipynb`) ou pela distribuição de DF-e da SEFAZ;
+  - abas 2 e 3: falar com o SISGI direto, por token, ou levar essas abas para dentro do SISGI;
+  - no programa: login, uma tarefa por usuário, envio e download de arquivos;
+  - na instalação: waitress, serviço do Windows com o NSSM, firewall e HTTPS pelo IIS.
+- **O modelo com agente** já existe em `baixador-xml-rede`, só para o download.
+- **Decisão:** continua local, só com o usuário.
+
+## Planilha de produção (tarde de 03/12)
+- **Ajuste:** `categorizador.py` acha as colunas CATEGORIA, SUBCATEGORIA e LISTA_CATEGORIAS da aba CATEGORIAS pelo nome do cabeçalho, em qualquer posição.
+  - A coluna LISTA_CATEGORIAS (oculta) só alimenta a lista suspensa de CATEGORIA no Excel.
+  - Para acrescentar uma categoria: as linhas de categoria e subcategoria nas colunas A e B e o nome da categoria na LISTA_CATEGORIAS.
+- **Troca feita pelo usuário:**
+  - `categorias_despesas.xlsx` passou a ser a planilha de **produção**: começou zerada, só com ALIMENTAÇÃO (3 subcategorias), e as regras entram pelo formulário. A 1ª regra é CARNE BOVINA.
+  - A planilha antiga, de homologação, com 1.531 regras e 8 categorias, ficou como `categorias_despesas - Copia.xlsx`. O programa não a usa; serve só de consulta.
+  - A coluna "ITENS NO HISTÓRICO" foi excluída.
+  - `criterios_categorizacao.xlsx` foi apagado, e a menção a ele saiu do LEIA-ME.
+
+## Para continuar (próxima conversa)
+- O usuário segue cadastrando as palavras-chave de ALIMENTAÇÃO pelo formulário e testando a categorização.
+- **Antes de categorizar na produção:**
+  - executar o **script 44** na produção;
+  - trocar o endereço do SISGI na aba 3 para o da produção.
+- Quando quiser outras categorias, acrescentá-las na aba CATEGORIAS (A/B e LISTA_CATEGORIAS) com os nomes iguais aos do SISGI de produção.

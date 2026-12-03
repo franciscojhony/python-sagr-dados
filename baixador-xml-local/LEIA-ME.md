@@ -61,8 +61,6 @@ Dá categoria e subcategoria aos itens das notas pela **descrição do produto**
   na hora, então a mesma planilha serve aos dois ambientes.
 
 ## Melhorar a planilha com o departamento (lotes da produção)
-- `criterios_categorizacao.xlsx`: folha para a reunião. Casos ambíguos (*PARA DECIDIR*), erros já vistos
-  (*PARA CONFIRMAR*), definição de cada subcategoria e critérios gerais. As colunas amarelas são para o departamento preencher.
 - A cada lote:
   1. Importe as notas (aba 2). **Não grave pela aba 3** nesse lote: quem categoriza é o departamento, no SISGI.
   2. Depois que o departamento categorizar, rode a aba 3 com *Corrigir todos os itens* + mês do lote + **Apenas simular**.
