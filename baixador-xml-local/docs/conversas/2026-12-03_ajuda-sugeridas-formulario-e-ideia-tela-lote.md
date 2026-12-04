@@ -66,3 +66,10 @@
 - Com a planilha de produção zerada, o usuário criou a palavra-chave BATATA INGLESA pelo formulário.
 - Categorizou o item com "Sugeridas pelo SISGI" e depois com "Corrigir todos os itens". Funcionou como o esperado.
 - O projeto fica pausado até surgirem novas ideias. Os pendentes estão na seção "Para continuar" acima.
+
+## Lista de categorias automática (retomada em 04/12/2026)
+- **Lista suspensa de CATEGORIA:** a coluna CATEGORIA da aba PALAVRAS-CHAVE voltou a ter a lista. Ela vem da coluna oculta **LISTA_CATEGORIAS** da aba CATEGORIAS (hoje a coluna C).
+- **Quem mantém a coluna:** o programa, que grava as categorias da coluna A sem repetição. Se a coluna não existir, ele a cria.
+- **Quando a lista é refeita:** ao clicar em "Abrir no Excel" (função `atualizar_listas`) e ao adicionar uma regra pelo formulário.
+- **Aviso na planilha:** comentários em CATEGORIAS!A1 e C1 dizem para não apagar a coluna. O programa os recria a cada atualização.
+- **Para criar uma categoria nova:** basta incluir as linhas nas colunas A e B da aba CATEGORIAS.

@@ -257,11 +257,9 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
     Devolve {"linha": n} ou {"existe": {...}}. Levanta PlanilhaAberta se o Excel estiver com o arquivo aberto.
     """
     import copy
-    import os
     from datetime import date
 
     import openpyxl
-    from openpyxl.worksheet.datavalidation import DataValidation
 
     caminho = str(caminho)
     palavra = " ".join(str(palavra or "").upper().split())
@@ -276,17 +274,7 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
     if subcategoria not in arvore[categoria]:
         raise ValueError(f"Subcategoria '{subcategoria}' não pertence a '{categoria}' na aba {ABA_CATEGORIAS}.")
 
-    # o Excel trava o arquivo enquanto está aberto: testa antes de ler, para não perder nada
-    pasta, nome = os.path.split(caminho)
-    try:
-        with open(caminho, "r+b"):
-            pass
-    except PermissionError:
-        raise PlanilhaAberta("A planilha está aberta no Excel. Salve, feche o Excel e tente de novo.") from None
-    if os.path.exists(os.path.join(pasta, "~$" + nome)):
-        raise PlanilhaAberta("A planilha parece estar aberta no Excel (há o arquivo ~$ de bloqueio). "
-                             "Salve, feche o Excel e tente de novo.")
-
+    _verificar_fechada(caminho)
     wb = openpyxl.load_workbook(caminho)
     ws = wb[ABA_REGRAS]
     n_cab, col = _cabecalho(ws)
@@ -319,23 +307,83 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
         if c in valores and c is not None:
             cel.value = valores[c]
 
-    # o openpyxl descarta as listas suspensas que o Excel grava como "extensão": recria as três
-    letra = openpyxl.utils.get_column_letter
+    _recriar_listas(wb, ws, n_cab, col, nova_lin)
+    _salvar(wb, caminho)
+    return {"linha": nova_lin}
+
+
+def atualizar_listas(caminho):
+    """Só refaz as listas suspensas da aba PALAVRAS-CHAVE (e a LISTA_CATEGORIAS), sem acrescentar regra."""
+    import openpyxl
+
+    caminho = str(caminho)
+    _verificar_fechada(caminho)
+    wb = openpyxl.load_workbook(caminho)
+    ws = wb[ABA_REGRAS]
+    n_cab, col = _cabecalho(ws)
+    ultima = max((r for r in range(n_cab + 1, ws.max_row + 1) if ws.cell(r, col["PALAVRA CHAVE"]).value), default=n_cab)
+    _recriar_listas(wb, ws, n_cab, col, ultima)
+    _salvar(wb, caminho)
+
+
+def _verificar_fechada(caminho):
+    """O Excel trava o arquivo enquanto está aberto: testa antes de ler, para não perder nada."""
+    import os
+
+    pasta, nome = os.path.split(caminho)
+    try:
+        with open(caminho, "r+b"):
+            pass
+    except PermissionError:
+        raise PlanilhaAberta("A planilha está aberta no Excel. Salve, feche o Excel e tente de novo.") from None
+    if os.path.exists(os.path.join(pasta, "~$" + nome)):
+        raise PlanilhaAberta("A planilha parece estar aberta no Excel (há o arquivo ~$ de bloqueio). "
+                             "Salve, feche o Excel e tente de novo.")
+
+
+def _recriar_listas(wb, ws, n_cab, col, ultima_lin):
+    """
+    Listas suspensas da aba PALAVRAS-CHAVE: CATEGORIA, SUBCATEGORIA e ATIVA.
+    (o openpyxl descarta as que o Excel grava como "extensão", por isso são sempre recriadas)
+    A lista de CATEGORIA usa a coluna LISTA_CATEGORIAS da aba CATEGORIAS, que o programa mantém sozinho:
+    os nomes da coluna CATEGORIA sem repetição, numa coluna oculta (criada no fim da aba se não existir).
+    """
+    from openpyxl.utils import get_column_letter as letra
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    c_cat, c_sub, c_ativa = col.get("CATEGORIA"), col["SUBCATEGORIA"], col.get("ATIVA")
     wc = wb[ABA_CATEGORIAS]
-    _, k_sub, k_lst = _colunas_categorias([wc.cell(1, c).value for c in range(1, wc.max_column + 1)])
-    ultima_com_valor = lambda k: max((r for r in range(2, wc.max_row + 1) if wc.cell(r, k).value), default=2)  # noqa: E731
-    l_sub = letra(k_sub)
-    fim = max(5000, nova_lin + 1000)
+    k_cat, k_sub, k_lst = _colunas_categorias([wc.cell(1, c).value for c in range(1, wc.max_column + 1)])
+    n_sub = max((r for r in range(2, wc.max_row + 1) if wc.cell(r, k_sub).value), default=2)
+
+    # LISTA_CATEGORIAS: categorias sem repetição, na ordem da coluna CATEGORIA
+    cats = []
+    for r in range(2, wc.max_row + 1):
+        v = " ".join(str(wc.cell(r, k_cat).value or "").split())
+        if v and v not in cats:
+            cats.append(v)
+    if not k_lst:
+        k_lst = wc.max_column + 1
+        wc.cell(1, k_lst).value = "LISTA_CATEGORIAS"
+        if wc.cell(1, k_cat).has_style:
+            wc.cell(1, k_lst)._style = wc.cell(1, k_cat)._style
+    wc.column_dimensions[letra(k_lst)].hidden = True
+    _comentar_lista(wc, k_cat, k_lst)
+    for r in range(2, max(wc.max_row, len(cats) + 1) + 1):
+        wc.cell(r, k_lst).value = cats[r - 2] if r - 2 < len(cats) else None
+    n_lst = max(2, len(cats) + 1)
+
+    fim = max(5000, ultima_lin + 1000)
     ws.data_validations.dataValidation = []
     listas = []
-    if c_cat and k_lst:  # LISTA_CATEGORIAS em qualquer coluna da aba CATEGORIAS
+    if c_cat:
         l_lst = letra(k_lst)
-        listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_lst}$2:${l_lst}${ultima_com_valor(k_lst)}",
+        listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_lst}$2:${l_lst}${n_lst}",
                                       allow_blank=True, showErrorMessage=True, errorTitle="Categoria",
                                       error="Escolha uma categoria da lista (aba CATEGORIAS)."), c_cat))
-    listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_sub}$2:${l_sub}${ultima_com_valor(k_sub)}",
-                                  allow_blank=True,
-                                  showErrorMessage=True, errorTitle="Subcategoria",
+    l_sub = letra(k_sub)
+    listas.append((DataValidation(type="list", formula1=f"={ABA_CATEGORIAS}!${l_sub}$2:${l_sub}${n_sub}",
+                                  allow_blank=True, showErrorMessage=True, errorTitle="Subcategoria",
                                   error="Escolha uma subcategoria da lista (aba CATEGORIAS)."), c_sub))
     if c_ativa:
         listas.append((DataValidation(type="list", formula1='"SIM,NÃO"', allow_blank=True), c_ativa))
@@ -343,9 +391,35 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
         ws.add_data_validation(dv)
         dv.add(f"{letra(c)}{n_cab + 1}:{letra(c)}{fim}")
     if ws.auto_filter.ref:
-        ws.auto_filter.ref = f"A{n_cab}:{letra(ws.max_column)}{nova_lin}"
+        ws.auto_filter.ref = f"A{n_cab}:{letra(ws.max_column)}{max(ultima_lin, n_cab + 1)}"
 
-    # grava numa cópia e troca no fim: se algo falhar, a planilha original fica intacta
+
+def _comentar_lista(wc, k_cat, k_lst):
+    """Comentário (balão do Excel) avisando para não apagar a coluna oculta LISTA_CATEGORIAS.
+    Vai no cabeçalho dela e no cabeçalho CATEGORIA, que fica visível."""
+    from openpyxl.comments import Comment
+    from openpyxl.utils import get_column_letter as letra
+
+    l = letra(k_lst)
+    textos = {
+        k_lst: ("NÃO APAGUE ESTA COLUNA.\n"
+                "Ela alimenta a lista suspensa da coluna CATEGORIA na aba PALAVRAS-CHAVE.\n"
+                "É preenchida pelo programa (categorias da coluna A, sem repetição): não precisa editar."),
+        k_cat: (f"A coluna {l} (LISTA_CATEGORIAS) fica OCULTA e NÃO deve ser apagada: ela alimenta a lista "
+                "suspensa de CATEGORIA na aba PALAVRAS-CHAVE e é preenchida pelo programa.\n"
+                "Para criar uma categoria, basta incluir as linhas nas colunas A (categoria) e B (subcategoria)."),
+    }
+    for k, t in textos.items():
+        c = Comment(t, "Baixador de XML")
+        c.width, c.height = 360, 130
+        wc.cell(1, k).comment = c
+
+
+def _salvar(wb, caminho):
+    """Grava numa cópia e troca no fim: se algo falhar, a planilha original fica intacta."""
+    import os
+
+    pasta, nome = os.path.split(caminho)
     tmp = os.path.join(pasta, f".tmp_{os.getpid()}_{nome}")
     try:
         wb.save(tmp)
@@ -356,7 +430,6 @@ def adicionar_regra(caminho, palavra, categoria, subcategoria, observacao="", or
         wb.close()
         if os.path.exists(tmp):
             os.remove(tmp)
-    return {"linha": nova_lin}
 
 
 def caminho_padrao(base=None):

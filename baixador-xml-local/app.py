@@ -895,8 +895,8 @@ def api_sisgi_status():
 # --------------------------------------------------------------------------- #
 # Etapa 3 — Categorizar as despesas no SISGI pela planilha de palavras-chave
 # --------------------------------------------------------------------------- #
-from categorizador import (Dicionario, PlanilhaAberta, adicionar_regra, caminho_padrao,  # noqa: E402
-                           listar_categorias)
+from categorizador import (Dicionario, PlanilhaAberta, adicionar_regra, atualizar_listas,  # noqa: E402
+                           caminho_padrao, listar_categorias)
 
 CAT = Job()
 CAT.relatorio = ""
@@ -1330,6 +1330,11 @@ def api_cat_abrir():
     alvo = CAT.relatorio if d.get("qual") == "relatorio" else PLANILHA_REGRAS
     if not alvo or not os.path.exists(alvo):
         return jsonify(erro="Arquivo não encontrado."), 400
+    if alvo == PLANILHA_REGRAS:
+        try:  # refaz as listas suspensas (categoria/subcategoria) antes de abrir; se já estiver aberta, só abre
+            atualizar_listas(alvo)
+        except Exception:  # noqa: BLE001
+            pass
     try:
         if sys.platform.startswith("win"):
             os.startfile(alvo)  # type: ignore[attr-defined]
