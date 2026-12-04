@@ -61,3 +61,8 @@
   - executar o **script 44** na produção;
   - trocar o endereço do SISGI na aba 3 para o da produção.
 - Quando quiser outras categorias, acrescentá-las na aba CATEGORIAS (A/B e LISTA_CATEGORIAS) com os nomes iguais aos do SISGI de produção.
+
+## Teste final (04/12/2026)
+- Com a planilha de produção zerada, o usuário criou a palavra-chave BATATA INGLESA pelo formulário.
+- Categorizou o item com "Sugeridas pelo SISGI" e depois com "Corrigir todos os itens". Funcionou como o esperado.
+- O projeto fica pausado até surgirem novas ideias. Os pendentes estão na seção "Para continuar" acima.
